@@ -7,7 +7,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#eef2f7">
-    <title>玉灵溪拼图工具 v2.9.4</title>
+    <title>玉灵溪拼图工具 v2.9.5</title>
     <style>
         :root {
             --bg: #eef2f7;
@@ -1005,7 +1005,7 @@
             <div class="header-logo">
                 <svg class="ico ico-lg" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
             </div>
-            <h1>玉灵溪拼图工具 <span class="ver-badge">v2.9.4</span></h1>
+            <h1>玉灵溪拼图工具 <span class="ver-badge">v2.9.5</span></h1>
         </div>
         <div class="header-stats" id="topStats">0张 · 4×4</div>
     </div>
@@ -3622,12 +3622,10 @@ async function deleteArchive() {
     }
 }
 
+/* 保留系统传入的原始拖入/选中顺序，不做强制文件名重排 */
 async function processFiles(files) {
     if (!files || files.length === 0) return;
     showLoading('加载图片...');
-    files.sort(function(a, b) {
-        return (a.name || '').localeCompare(b.name || '', undefined, { numeric: true, sensitivity: 'base' });
-    });
     var newImages = [];
     for (var i = 0; i < files.length; i++) {
         try {
