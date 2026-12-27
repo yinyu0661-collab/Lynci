@@ -7,7 +7,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#eef2f7">
-    <title>玉灵溪拼图工具 v2.9.5</title>
+    <title>玉灵溪拼图工具 v2.9.6</title>
     <style>
         :root {
             --bg: #eef2f7;
@@ -467,9 +467,10 @@
         }
         .thumb img.thumb-pic { width: 100%; height: 100%; object-fit: cover; display: block; }
         .thumb .num-badge {
-            position: absolute; top: 4px; left: 4px;
+            position: absolute;
             background: rgba(15, 23, 42, 0.74); color: #fff; font-size: 10px;
             padding: 2px 6px; border-radius: 6px; font-weight: 700; z-index: 3; pointer-events: none;
+            white-space: nowrap;
         }
         .thumb .price-badge {
             position: absolute; color: #fff; font-size: 10px; padding: 2px 6px;
@@ -1005,7 +1006,7 @@
             <div class="header-logo">
                 <svg class="ico ico-lg" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
             </div>
-            <h1>玉灵溪拼图工具 <span class="ver-badge">v2.9.5</span></h1>
+            <h1>玉灵溪拼图工具 <span class="ver-badge">v2.9.6</span></h1>
         </div>
         <div class="header-stats" id="topStats">0张 · 4×4</div>
     </div>
@@ -1074,7 +1075,7 @@
                             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M4 9h16M4 15h16M10 3L8 21M16 3l-2 18"/></svg>
                         </span>
                         <span class="box-title-txt">序号</span>
-                        <span class="box-sub-txt">前缀 · 首号 · 字色</span>
+                        <span class="box-sub-txt">位置 · 前缀 · 首号 · 字色</span>
                     </div>
                     <div style="display:flex;align-items:center;gap:8px;">
                         <button class="fold-btn" id="fold-btn-number" onclick="toggleFold('number')">展开</button>
@@ -1084,7 +1085,20 @@
 
                 <div id="numberPanel" class="panel-inner hide">
                     <div class="row">
-                        <div class="control-group" style="flex:0.75;"><label>前缀</label><input type="text" id="prefixStr" placeholder="如A-" oninput="savePrefixToStorage(); onSettingChanged();"></div>
+                        <div class="control-group" style="flex:0.85;">
+                            <label>位置</label>
+                            <select id="numberPos" onchange="saveNumberConfigToStorage(); onSettingChanged();">
+                                <option value="top-left">左上</option>
+                                <option value="top-center">上中</option>
+                                <option value="top-right">右上</option>
+                                <option value="bottom-left">左下</option>
+                                <option value="bottom-center" selected>下中</option>
+                                <option value="bottom-right">右下</option>
+                            </select>
+                        </div>
+                        <div class="control-group" style="flex:0.7;"><label>前缀</label><input type="text" id="prefixStr" placeholder="如A-" oninput="onPrefixInput()"></div>
+                    </div>
+                    <div class="row">
                         <div class="control-group"><label>首号</label><input type="number" id="startNo" value="1" inputmode="numeric"></div>
                         <div class="control-group"><label>字号</label><input type="number" id="fontSize" value="120" inputmode="numeric"></div>
                     </div>
@@ -1534,6 +1548,25 @@ function savePrefixToStorage() {
     localStorage.setItem('puzzlePrefix', document.getElementById('prefixStr').value);
 }
 
+function saveNumberConfigToStorage() {
+    localStorage.setItem('puzzleNumberPos', document.getElementById('numberPos').value);
+}
+
+function loadNumberConfigFromStorage() {
+    try {
+        var p = localStorage.getItem('puzzleNumberPos');
+        if (p) document.getElementById('numberPos').value = p;
+    } catch (e) {}
+}
+
+function onPrefixInput() {
+    savePrefixToStorage();
+    onSettingChanged();
+    if (document.getElementById('priceToggle').checked && document.getElementById('priceMode').value === 'individual' && images.length > 0) {
+        buildIndividualPriceInputs();
+    }
+}
+
 function toggleNumberMode() {
     var on = document.getElementById('numberToggle').checked;
     document.getElementById('numberPanel').classList.toggle('hide', !on);
@@ -1600,6 +1633,8 @@ function buildItems(onlyUnsold) {
     var dims = getGridDims();
     var perPage = dims.perPage;
     var priceEnabled = document.getElementById('priceToggle').checked;
+    var isUnifiedPrice = document.getElementById('priceMode').value === 'unified';
+    var unifiedPriceVal = document.getElementById('unifiedPrice').value.trim();
     var numberEnabled = document.getElementById('numberToggle').checked;
     var maskEnabled = document.getElementById('maskToggle').checked;
     var sameStart = document.getElementById('sameStartToggle').checked;
@@ -1613,7 +1648,10 @@ function buildItems(onlyUnsold) {
 
         var finalNum = sameStart ? (startNoBase + (validIdx % perPage)) : (startNoBase + i);
         var displayNum = sameStart ? (prefix + finalNum) : initialDisplayNum;
-        var price = priceEnabled ? (prices[initialDisplayNum] || '') : '';
+        var price = '';
+        if (priceEnabled) {
+            price = isUnifiedPrice ? unifiedPriceVal : (prices[initialDisplayNum] || '');
+        }
 
         items.push({
             img: images[i].img,
@@ -2854,7 +2892,9 @@ function savePriceConfigToStorage() {
         size: document.getElementById('priceSize').value,
         shape: priceShape,
         bgColor: document.getElementById('priceBgColor').value,
-        textColor: document.getElementById('priceTextColor').value
+        textColor: document.getElementById('priceTextColor').value,
+        mode: document.getElementById('priceMode').value,
+        unifiedPrice: document.getElementById('unifiedPrice').value
     };
     localStorage.setItem('puzzlePriceConfig', JSON.stringify(cfg));
 }
@@ -2878,6 +2918,13 @@ function loadPriceConfigFromStorage() {
             }
             if (cfg.bgColor) document.getElementById('priceBgColor').value = cfg.bgColor;
             if (cfg.textColor) document.getElementById('priceTextColor').value = cfg.textColor;
+            if (cfg.unifiedPrice !== undefined) document.getElementById('unifiedPrice').value = cfg.unifiedPrice;
+            if (cfg.mode === 'individual' || cfg.mode === 'unified') {
+                document.getElementById('priceMode').value = cfg.mode;
+                var isUnified = cfg.mode === 'unified';
+                document.getElementById('unifiedPriceBox').classList.toggle('hide', !isUnified);
+                document.getElementById('individualPriceBox').classList.toggle('hide', isUnified);
+            }
         }
     } catch (e) {}
 }
@@ -2886,14 +2933,15 @@ function togglePriceMode() {
     var on = document.getElementById('priceToggle').checked;
     document.getElementById('pricePanel').classList.toggle('hide', !on);
     document.getElementById('fold-btn-price').textContent = on ? '收起' : '展开';
-    if (on && images.length > 0) switchPriceMode();
+    if (on && images.length > 0) switchPriceMode(true);
     onSettingChanged();
 }
 
-function switchPriceMode() {
+function switchPriceMode(skipSave) {
     var isUnified = document.getElementById('priceMode').value === 'unified';
     document.getElementById('unifiedPriceBox').classList.toggle('hide', !isUnified);
     document.getElementById('individualPriceBox').classList.toggle('hide', isUnified);
+    if (!skipSave) savePriceConfigToStorage();
     if (!isUnified && images.length > 0) {
         var unifiedPrice = document.getElementById('unifiedPrice').value.trim();
         if (unifiedPrice) {
@@ -2901,19 +2949,15 @@ function switchPriceMode() {
             items.forEach(function(item) {
                 if (!prices[item.displayNum]) prices[item.displayNum] = unifiedPrice;
             });
+            savePricesToStorage();
         }
         buildIndividualPriceInputs();
     }
+    if (!skipSave) onSettingChanged();
 }
 
 function applyUnifiedPrice() {
-    var price = document.getElementById('unifiedPrice').value.trim();
-    var items = buildItems(false);
-    items.forEach(function(item) {
-        if (price) prices[item.displayNum] = price;
-        else delete prices[item.displayNum];
-    });
-    savePricesToStorage();
+    savePriceConfigToStorage();
     onSettingChanged();
 }
 
@@ -3365,6 +3409,17 @@ function showLoading(text) {
 
 function hideLoading() { document.getElementById('loading').classList.add('hide'); }
 
+function getPreviewNumberBadgeStyle() {
+    var pos = document.getElementById('numberPos').value || 'bottom-center';
+    if (pos === 'top-left') return 'top:4px;left:4px;';
+    if (pos === 'top-center') return 'top:4px;left:50%;transform:translateX(-50%);';
+    if (pos === 'top-right') return 'top:4px;right:26px;';
+    if (pos === 'bottom-left') return 'bottom:26px;left:4px;';
+    if (pos === 'bottom-center') return 'bottom:4px;left:50%;transform:translateX(-50%);';
+    if (pos === 'bottom-right') return 'bottom:26px;right:4px;';
+    return 'bottom:4px;left:50%;transform:translateX(-50%);';
+}
+
 function getPreviewPriceBadgeStyle() {
     var pos = document.getElementById('pricePos').value || 'top-right';
     var bgColor = document.getElementById('priceBgColor').value || '#ef4444';
@@ -3416,6 +3471,7 @@ function rebuildPreview() {
 
     var items = buildItems(false);
     var badgeStyle = getPreviewPriceBadgeStyle();
+    var numBadgeStyle = getPreviewNumberBadgeStyle();
     var delSvg = '<svg class="ico ico-xs" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
     var wmSvg = '<svg class="ico ico-xs" viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/></svg>';
     var redCrossSvg = '<svg style="width:26px;height:26px;stroke:#ef4444;stroke-width:3;stroke-linecap:round;fill:none;" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
@@ -3424,7 +3480,7 @@ function rebuildPreview() {
         var div = document.createElement('div');
         div.className = 'thumb';
         var priceHTML = item.price ? '<span class="price-badge" style="' + badgeStyle + '">' + item.price + '</span>' : '';
-        var numHTML = item.showNumber ? '<span class="num-badge">' + item.displayNum + '</span>' : '';
+        var numHTML = item.showNumber ? '<span class="num-badge" style="' + numBadgeStyle + '">' + item.displayNum + '</span>' : '';
         var maskHTML = '';
         if (item.isMasked) {
             if (maskType === 'black') {
@@ -3553,6 +3609,7 @@ async function saveArchive() {
         await saveImagesToDB(images);
         savePricesToStorage();
         savePriceConfigToStorage();
+        saveNumberConfigToStorage();
         saveMasksToStorage();
         await saveCustomMaskToStorage();
         savePrefixToStorage();
@@ -3580,6 +3637,7 @@ async function restoreArchive() {
         }
         loadPricesFromStorage();
         loadPriceConfigFromStorage();
+        loadNumberConfigFromStorage();
         loadMasksFromStorage();
         await loadCustomMaskFromStorage();
         var pref = localStorage.getItem('puzzlePrefix');
@@ -3595,7 +3653,7 @@ async function restoreArchive() {
             document.getElementById('maskInfo').innerText = '已遮罩: ' + naturalSortStrings(Array.from(maskedNums)).join(', ');
             document.getElementById('maskStatus').classList.remove('hide');
         }
-        if (Object.keys(prices).length > 0) {
+        if (Object.keys(prices).length > 0 || document.getElementById('unifiedPrice').value.trim()) {
             document.getElementById('priceToggle').checked = true;
             togglePriceMode();
         }
@@ -4057,6 +4115,7 @@ function drawSingleGrid(batch, r, c) {
             var userFontSize = parseInt(document.getElementById('fontSize').value, 10) || 120;
             var userFontColor = document.getElementById('fontColor').value;
             var userStrokeColor = document.getElementById('strokeColor').value;
+            var numberPos = document.getElementById('numberPos').value || 'bottom-center';
             var activeWms = getAllActiveWatermarks();
             var watermarkEnabled = activeWms.length > 0;
             var pricePos = document.getElementById('pricePos').value || 'top-right';
@@ -4201,10 +4260,28 @@ function drawSingleGrid(batch, r, c) {
                 if (item.showNumber) {
                     var fontSize = cellW * (userFontSize / 1000);
                     ctx.font = 'bold ' + fontSize + 'px -apple-system, sans-serif';
-                    ctx.textAlign = 'center';
-                    ctx.textBaseline = 'bottom';
                     var tx = x + cellW / 2;
                     var ty = y + h - (cellW * 0.02);
+
+                    if (numberPos.indexOf('left') !== -1) {
+                        ctx.textAlign = 'left';
+                        tx = x + (cellW * 0.03);
+                    } else if (numberPos.indexOf('right') !== -1) {
+                        ctx.textAlign = 'right';
+                        tx = x + cellW - (cellW * 0.03);
+                    } else {
+                        ctx.textAlign = 'center';
+                        tx = x + cellW / 2;
+                    }
+
+                    if (numberPos.indexOf('top') !== -1) {
+                        ctx.textBaseline = 'top';
+                        ty = y + (cellW * 0.025);
+                    } else {
+                        ctx.textBaseline = 'bottom';
+                        ty = y + h - (cellW * 0.02);
+                    }
+
                     ctx.lineWidth = fontSize / 10;
                     ctx.lineJoin = 'round';
                     ctx.strokeStyle = isMasked ? '#333333' : userStrokeColor;
@@ -4251,6 +4328,7 @@ function drawSingleGrid(batch, r, c) {
     loadMasksFromStorage();
     loadPricesFromStorage();
     loadPriceConfigFromStorage();
+    loadNumberConfigFromStorage();
     var pref = localStorage.getItem('puzzlePrefix');
     if (pref) document.getElementById('prefixStr').value = pref;
     loadPerWmOffsetsFromStorage();
