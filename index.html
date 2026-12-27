@@ -7,7 +7,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="theme-color" content="#eef2f7">
-    <title>玉灵溪拼图工具 v2.9.6</title>
+    <title>玉灵溪拼图工具 v2.9.7</title>
     <style>
         :root {
             --bg: #eef2f7;
@@ -27,6 +27,8 @@
             --radius: 16px;
             --radius-sm: 10px;
             --shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+            --preview-price-bg: #ef4444;
+            --preview-price-fg: #ffffff;
         }
 
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -183,8 +185,9 @@
             display: inline-flex; align-items: center; gap: 5px;
             background: var(--sub-bg); border: 1px solid var(--border);
             padding: 3px 9px 3px 4px; border-radius: 999px; height: 34px; flex-shrink: 0;
+            cursor: pointer; user-select: none;
         }
-        .color-chip label { font-size: 12px; }
+        .color-chip .chip-txt { font-size: 12px; color: var(--ink-2); font-weight: 600; white-space: nowrap; }
         input[type="color"] {
             width: 24px; height: 24px; border: 2px solid #fff;
             box-shadow: 0 0 0 1px var(--border); border-radius: 50%;
@@ -1006,7 +1009,7 @@
             <div class="header-logo">
                 <svg class="ico ico-lg" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
             </div>
-            <h1>玉灵溪拼图工具 <span class="ver-badge">v2.9.6</span></h1>
+            <h1>玉灵溪拼图工具 <span class="ver-badge">v2.9.7</span></h1>
         </div>
         <div class="header-stats" id="topStats">0张 · 4×4</div>
     </div>
@@ -1108,14 +1111,14 @@
                             <label class="switch mini"><input type="checkbox" id="sameStartToggle"><span class="slider"></span></label>
                             <span class="txt">每张拼图同首号</span>
                         </div>
-                        <div class="color-chip">
+                        <label class="color-chip">
                             <input type="color" id="fontColor" value="#000000">
-                            <label>字色</label>
-                        </div>
-                        <div class="color-chip">
+                            <span class="chip-txt">字色</span>
+                        </label>
+                        <label class="color-chip">
                             <input type="color" id="strokeColor" value="#ffffff">
-                            <label>描边</label>
-                        </div>
+                            <span class="chip-txt">描边</span>
+                        </label>
                     </div>
 
                     <div id="sameStartHint" class="info-bar orange hide" style="margin-bottom:0;">
@@ -1224,14 +1227,14 @@
                                 <span class="shape-preview square"></span>直角
                             </button>
                         </div>
-                        <div class="color-chip">
-                            <input type="color" id="priceBgColor" value="#ef4444" oninput="savePriceConfigToStorage(); onSettingChanged();">
-                            <label>背景</label>
-                        </div>
-                        <div class="color-chip">
-                            <input type="color" id="priceTextColor" value="#ffffff" oninput="savePriceConfigToStorage(); onSettingChanged();">
-                            <label>文字</label>
-                        </div>
+                        <label class="color-chip">
+                            <input type="color" id="priceBgColor" value="#ef4444" oninput="schedulePreviewPriceColorSync()" onchange="onPriceColorCommitted()">
+                            <span class="chip-txt">背景</span>
+                        </label>
+                        <label class="color-chip">
+                            <input type="color" id="priceTextColor" value="#ffffff" oninput="schedulePreviewPriceColorSync()" onchange="onPriceColorCommitted()">
+                            <span class="chip-txt">文字</span>
+                        </label>
                     </div>
 
                     <div class="row">
@@ -1434,7 +1437,6 @@
         </button>
     </div>
 </div>
-
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 <script>
 var images = [];
@@ -1550,12 +1552,18 @@ function savePrefixToStorage() {
 
 function saveNumberConfigToStorage() {
     localStorage.setItem('puzzleNumberPos', document.getElementById('numberPos').value);
+    localStorage.setItem('puzzleFontColor', document.getElementById('fontColor').value);
+    localStorage.setItem('puzzleStrokeColor', document.getElementById('strokeColor').value);
 }
 
 function loadNumberConfigFromStorage() {
     try {
         var p = localStorage.getItem('puzzleNumberPos');
         if (p) document.getElementById('numberPos').value = p;
+        var fc = localStorage.getItem('puzzleFontColor');
+        if (fc) document.getElementById('fontColor').value = fc;
+        var sc = localStorage.getItem('puzzleStrokeColor');
+        if (sc) document.getElementById('strokeColor').value = sc;
     } catch (e) {}
 }
 
@@ -1583,8 +1591,14 @@ document.getElementById('sameStartToggle').addEventListener('change', function()
 });
 
 document.getElementById('fontSize').addEventListener('input', onSettingChanged);
-document.getElementById('fontColor').addEventListener('input', onSettingChanged);
-document.getElementById('strokeColor').addEventListener('input', onSettingChanged);
+document.getElementById('fontColor').addEventListener('change', function() {
+    saveNumberConfigToStorage();
+    clearStaleResults();
+});
+document.getElementById('strokeColor').addEventListener('change', function() {
+    saveNumberConfigToStorage();
+    clearStaleResults();
+});
 
 function onRatioChange() {
     var r = parseFloat(document.getElementById('ratio').value) || 1;
@@ -2875,7 +2889,27 @@ function loadPerWmOffsetsFromStorage() {
     } catch (e) {}
 }
 
-/* ========== 标价配置与逻辑 ========== */
+/* ========== 标价配置与逻辑（颜色盘 rAF 丝滑同步） ========== */
+var priceColorRaf = 0;
+function syncPreviewPriceCssVars() {
+    var bgEl = document.getElementById('priceBgColor');
+    var fgEl = document.getElementById('priceTextColor');
+    if (bgEl) document.documentElement.style.setProperty('--preview-price-bg', bgEl.value || '#ef4444');
+    if (fgEl) document.documentElement.style.setProperty('--preview-price-fg', fgEl.value || '#ffffff');
+}
+function schedulePreviewPriceColorSync() {
+    if (priceColorRaf) return;
+    priceColorRaf = requestAnimationFrame(function() {
+        priceColorRaf = 0;
+        syncPreviewPriceCssVars();
+    });
+}
+function onPriceColorCommitted() {
+    syncPreviewPriceCssVars();
+    savePriceConfigToStorage();
+    clearStaleResults();
+}
+
 function setPriceShape(shape) {
     priceShape = (shape === 'square') ? 'square' : 'round';
     var btns = document.querySelectorAll('#priceShapeSeg button');
@@ -2918,6 +2952,7 @@ function loadPriceConfigFromStorage() {
             }
             if (cfg.bgColor) document.getElementById('priceBgColor').value = cfg.bgColor;
             if (cfg.textColor) document.getElementById('priceTextColor').value = cfg.textColor;
+            syncPreviewPriceCssVars();
             if (cfg.unifiedPrice !== undefined) document.getElementById('unifiedPrice').value = cfg.unifiedPrice;
             if (cfg.mode === 'individual' || cfg.mode === 'unified') {
                 document.getElementById('priceMode').value = cfg.mode;
@@ -3270,7 +3305,6 @@ function clearMask() {
     document.getElementById('maskInput').value = '';
     onSettingChanged();
 }
-
 /* ========== IndexedDB 存档与持久化 ========== */
 function openDB() {
     return new Promise(function(resolve, reject) {
@@ -3432,7 +3466,7 @@ function getPreviewPriceBadgeStyle() {
     else if (pos === 'bottom-left') posCSS = 'bottom:26px;left:4px;';
     else if (pos === 'bottom-center') posCSS = 'bottom:26px;left:50%;transform:translateX(-50%);';
     else if (pos === 'bottom-right') posCSS = 'bottom:26px;right:4px;';
-    return 'background:' + bgColor + ';color:' + textColor + ';' + radiusCSS + posCSS;
+    return 'background:var(--preview-price-bg,' + bgColor + ');color:var(--preview-price-fg,' + textColor + ');' + radiusCSS + posCSS;
 }
 
 function rebuildPreview() {
@@ -4328,6 +4362,7 @@ function drawSingleGrid(batch, r, c) {
     loadMasksFromStorage();
     loadPricesFromStorage();
     loadPriceConfigFromStorage();
+    syncPreviewPriceCssVars();
     loadNumberConfigFromStorage();
     var pref = localStorage.getItem('puzzlePrefix');
     if (pref) document.getElementById('prefixStr').value = pref;
